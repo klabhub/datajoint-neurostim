@@ -105,6 +105,8 @@ classdef Epoch < dj.Computed & dj.DJInstance
             if isfield(pv, 'resample') && pv.resample &&  pv.resample ~= srate % if sampling rate is different than the resampled rate
 
                 ep = eTbl.resample(ep, srate, pv.resample, pv.resample_opts{:});
+                % Build the baseline mask on the resampled grid, in milliseconds.
+                ep_timepoints = ep_win(1) + (0:size(ep,3)-1) * (1000 / pv.resample);
                 
             end
             
