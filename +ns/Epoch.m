@@ -80,6 +80,7 @@ classdef Epoch < dj.Computed & dj.DJInstance
             end
             onsets = abs_onsets(trial_no) + rel_onsets(trial_no); % absolute onsets of trials              
             t = cTbl.timepoints; % sampling times
+            t = t - rvs.Offset.forRecording(cTbl);
             dt = cTbl.dt; % temporal resolution                  
             ep_win = epTbl{'epoch_win'}; % Epoch time relative to trial onset
             ep_timepoints = ep_win(1):dt:ep_win(2);           
@@ -209,10 +210,11 @@ classdef Epoch < dj.Computed & dj.DJInstance
                 nTrials = length(onsets);
                 nChannels = size(signal,1);
                 nEpochSamples = length(ep_timepoints);
-                nSample = size(t, 2);
+                nSample = numel(t);
                                 
                 iStart = arrayfun(@(i) do.argmin(abs(t - (onsets(i) + ep_win(1)))), 1:nTrials);
-                % iOnset = iStart + find(ep_timepoints >= 0, 1, 'first') - 1;
+                % The legacy reader cropped the tail. Do not snap missing epochs to the last sample.
+                iStart(onsets + ep_win(1) > t(end) + dt/2) = nSample + 1;
                 iEnd = iStart + nEpochSamples - 1;
                
                 signalN = signal;
@@ -229,7 +231,7 @@ classdef Epoch < dj.Computed & dj.DJInstance
                 isAfter = iEnd > nSample;
                 if any(isAfter)
 
-                    n_nanpad_postsignal = iEnd(end) - nSample;
+                    n_nanpad_postsignal = max(iEnd) - nSample;
                     signalN = [signalN, nan(nChannels, n_nanpad_postsignal)];
 
                 end

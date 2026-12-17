@@ -849,6 +849,7 @@ classdef C < dj.Computed & dj.DJInstance
             exptTpl = fetch(ns.Experiment & tbl,'nrtrials');
             trialStartTime = get(ns.Experiment & tbl, 'cic','prm','firstFrame','atTrialTime',inf,'what','clocktime');
             [t,dt] = sampleTime(tbl);
+            t = t - rvs.Offset.forRecording(tbl);
             if pv.step==0
                 pv.step = dt;
             end
@@ -1063,7 +1064,6 @@ classdef C < dj.Computed & dj.DJInstance
                         end
                     end
                     staySamples = t >= start & t < stop;
-
                     % Unless the first stay sample is exactly at
                     % trialstart, the first sample in the new table will be
                     % NaN. To circumvent this, add one sample before (and
@@ -1081,7 +1081,9 @@ classdef C < dj.Computed & dj.DJInstance
                     if doBaselineCorrection
                         stayBaseline = t>=baseStart & t<baseStop;
                         baseline = average(signal(stayBaseline,:),1);
-                        if baselineOutput
+                        if baselineOutput && ~any(stayBaseline)
+                            B.(varNames(trCntr)) = nan(nrBaselineTimes,nrChannels);
+                        elseif baselineOutput
                             baselineTime = t(stayBaseline)-alignNsTime(trCntr);
                             thisT = timetable(milliseconds(baselineTime),signal(stayBaseline,:)-baseline);
                             % Retime the baseline table to the new time axis. Never extrapolation
@@ -1090,6 +1092,11 @@ classdef C < dj.Computed & dj.DJInstance
                         end
                     else
                         baseline  = 0;
+                    end
+                    if isempty(trialTime)
+                        % A corrected window can fall beyond the retained EEG.
+                        T.(varNames(trCntr)) = nan(nrTimes,nrChannels);
+                        continue
                     end
                     thisT = timetable(milliseconds(trialTime),signal(staySamples,:)-baseline); % The table for this trial, at the original sampling rate.
                     % Now retime the table to the new time axis. Never extrapolation
